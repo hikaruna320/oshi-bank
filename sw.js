@@ -1,5 +1,5 @@
 /* 離線快取：每次更新 App 檔案時，把版本號加 1 */
-const CACHE = 'oshi-bank-v1';
+const CACHE = 'oshi-bank-v2';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './art.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 

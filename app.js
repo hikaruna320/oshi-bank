@@ -79,7 +79,7 @@ function defaultState(start, budget) {
 function migrate(d) {
   d.items ||= []; d.breaks ||= []; d.reviews ||= {}; d.log ||= []; if (d.final === undefined) d.final = null;
   d.settings.tags ||= DEFAULT_TAGS.slice();
-  d.items.forEach(i => { if (!i.tags) i.tags = i.tag ? [i.tag] : []; });
+  d.items.forEach(i => { if (!i.tags) i.tags = i.tag ? [i.tag] : []; if (i.buffer === undefined) i.buffer = d.settings.buffer; });
   return d;
 }
 function load() { try { const raw = localStorage.getItem(KEY); return raw ? migrate(JSON.parse(raw)) : null; } catch (e) { return null; } }
@@ -107,7 +107,8 @@ function canReview(m) {
 
 /* ---------- 商品 ---------- */
 const byId = id => S.items.find(i => i.id === id);
-const planOf = i => i.estimated ? Math.round(i.est * (1 + S.settings.buffer / 100)) : i.est;
+// 估價緩衝用記下當時的比例，之後改設定不影響已經記下的商品
+const planOf = i => i.estimated ? Math.round(i.est * (1 + (i.buffer ?? S.settings.buffer) / 100)) : i.est;
 const totalOf = i => (i.payments || []).reduce((a, p) => a + p.amount, 0);
 const isActive = i => !i.preTrial && (i.status === 'ordered' || i.status === 'done');
 const coolDaysFor = (kind, est) => (kind === 'preorder' || est >= S.settings.coolThreshold) ? S.settings.coolLong : S.settings.coolNormal;
@@ -197,7 +198,7 @@ function itemHead(i) {
   const amount = ordered && (i.payments || []).length ? totalOf(i) : planOf(i);
   return `<div class="row between"><b class="nm">${esc(i.name)}</b><span class="num">${fmt(amount)}</span></div>
     <div class="tags"><span class="tag ghost">${KIND[i.kind] || '一般'}</span>${(i.tags || []).map(t => `<span class="tag ghost">${esc(t)}</span>`).join('')}
-    ${i.estimated && !ordered ? '<span class="tag ghost">含 ' + S.settings.buffer + '% 緩衝</span>' : ''}
+    ${i.estimated && !ordered ? '<span class="tag ghost">含 ' + (i.buffer ?? S.settings.buffer) + '% 緩衝</span>' : ''}
     ${i.preTrial ? '<span class="tag ghost">記帳前</span>' : ''}
     ${i.lottery && i.won === null && i.status === 'ordered' ? '<span class="tag">抽選中</span>' : ''}</div>`;
 }
@@ -418,7 +419,7 @@ function vMonth(m) {
 
   if (!can) {
     return `${pageHead(ymLabel(m), true)}${stats}${brks}
-      <div class="empty">${ART.scene('notYet')}<p>月底（${Number(m.slice(5))}/${lastDay(m) - 4} 之後）再來就好。</p><p class="small">平常不用每天檢討自己。</p></div>`;
+      <div class="empty">${ART.scene('notYet')}<p>平常不用每天檢討自己。</p></div>`;
   }
   if (R.doneAt && !UI.editReview) {
     return `${pageHead(ymLabel(m), true)}${stats}${brks}
@@ -757,7 +758,7 @@ function saveNew() {
     if (!f.why && !f.whyTags.length) return err.textContent = '選一個想買的原因，或自己寫一句';
     if (!f.motive) return err.textContent = '送出前，按一下「是，真的喜歡」確認';
   }
-  const it = { id: uid(), createdAt: Date.now(), name: f.name, kind: f.kind, tags: f.tags, est: f.est, unit: f.unit, draws: f.draws, estimated: f.estimated, whyTags: f.whyTags, why: f.why, motive: f.motive || 'love', love: f.love || 3, deadline: f.deadline, addon: f.addon, payments: [] };
+  const it = { id: uid(), createdAt: Date.now(), name: f.name, kind: f.kind, tags: f.tags, est: f.est, unit: f.unit, draws: f.draws, estimated: f.estimated, buffer: S.settings.buffer, whyTags: f.whyTags, why: f.why, motive: f.motive || 'love', love: f.love || 3, deadline: f.deadline, addon: f.addon, payments: [] };
   if (f.dest === 'pre') { closeDlg(); dlgOrder(it, 'pre', true); return; }
   if (f.addon) {
     Object.assign(it, { status: 'wish', wishSince: todayStr(), wishEarliest: addMonths(curMonth(), 1) });
